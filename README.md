@@ -1,4 +1,4 @@
-#MY VERY VERY PEAK PAGE
+***MY VERY VERY PEAK PAGE***
 >[!NOTE]
 > • AI content
 >notice: This Project was partially AI Generated, at around 41% being mainly bug fixes and helping with the game.
