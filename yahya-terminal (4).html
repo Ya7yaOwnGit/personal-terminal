@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#11111b">
+<title>yahya@terminal</title>
+<style>
+:root{
+  color-scheme:dark;
+  --base:#11111b;--mantle:#181825;--surface:#1e1e2e;--overlay:#313244;
+  --text:#cdd6f4;--sub:#a6adc8;--green:#a6e3a1;--blue:#89b4fa;
+  --mauve:#cba6f7;--red:#f38ba8;--yellow:#f9e2af;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--base);color:var(--text)}
+body{font:15px/1.65 "JetBrains Mono","Cascadia Code","SFMono-Regular",Consolas,monospace}
+main{width:min(900px,100%);margin:0 auto;padding:34px 22px 56px}
+#terminal{min-height:0}
+.line{white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0}
+.muted{color:var(--sub)} .green{color:var(--green)} .blue{color:var(--blue)}
+.mauve{color:var(--mauve)} .red{color:var(--red)} .yellow{color:var(--yellow)}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.prompt{display:flex;align-items:baseline;gap:9px;margin-top:12px}
+.prompt-label{color:var(--green);white-space:nowrap}
+#command{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);
+  font:inherit;caret-color:var(--green);padding:0}
+#command::placeholder{color:#585b70}
+hr{border:0;border-top:1px solid var(--overlay);margin:15px 0}
+pre{font:inherit;line-height:1.35;color:var(--green);margin:8px 0;white-space:pre}
+button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--overlay);
+  padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--green);color:var(--green)}
+.game{margin:10px 0 4px;max-width:250px}
+.board{display:grid;grid-template-columns:repeat(3,54px);gap:5px;margin:8px 0}
+.cell{height:48px;font-size:20px;border-radius:3px}
+@media(max-width:520px){main{padding:22px 16px}body{font-size:13px}pre{font-size:11px;overflow-x:auto}}
+
+.fetch{display:flex;align-items:flex-start;gap:22px;margin:8px 0 12px;max-width:100%;overflow-x:auto}
+.fetch-art{font:9px/1.0 monospace;white-space:pre;letter-spacing:0;margin:0;flex:none}
+.fetch-info{min-width:230px;padding-top:3px}
+@media(max-width:520px){.fetch{gap:12px}.fetch-art{font-size:8px}.fetch-info{min-width:190px}}
+
+::selection{background:#45475a;color:#f5e0dc}
+</style>
+</head>
+<body>
+<main>
+
+    <section id="terminal" aria-live="polite">
+    <div class="line">welcome to my personal page</div>
+    <div class="line muted">type <span class="green">help</span> to view the command catalog</div>
+    
+    
+  </section>
+  <form class="prompt" id="form" autocomplete="off">
+    <label class="prompt-label" for="command">$ user:</label>
+    <input id="command" name="command" spellcheck="false" autofocus placeholder="type a command..." aria-label="Terminal command">
+  </form>
+</main>
+<script>
+(() => {
+  const terminal = document.querySelector('#terminal');
+  const input = document.querySelector('#command');
+  const form = document.querySelector('#form');
+  const history = [];
+  let historyIndex = 0;
+  let game = null;
+
+  const commands = {
+    help: () => [
+      '<span class="green">Available commands</span>',
+      '  <span class="blue">about</span>       Learn a little about me',
+      '  <span class="blue">github</span>      Open my GitHub profile',
+      '  <span class="blue">game</span>        Play terminal tic-tac-toe',
+      '  <span class="blue">whoami</span>      Print the current user',
+      '  <span class="blue">neofetch</span>    A tiny system summary',
+      '  <span class="blue">projects</span>    Things I build and tinker with',
+      '  <span class="blue">interests</span>   What I like',
+      "  <span class=\"blue\">date</span>        Show today's date",
+      '  <span class="blue">echo</span>        Print a message (example: echo hello)',
+      '  <span class="blue">clear</span>       Clear the terminal',
+      '  <span class="blue">help</span>        Show this command list',
+      '',
+      "<span class=\"muted\">There may be a command or two that isn't listed.</span>"
+    ],
+    about: () => [
+      '<span class="mauve">Yahya</span> | student, Linux enthusiast and builder.',
+      'I enjoy exploring technology, open-source software, interface design,',
+      'Android customization, gaming, and making small projects on the web.',
+      'Usually found experimenting with Linux or polishing some UI detail.',
+      '',
+      '<span class="muted">This page is a small terminal-shaped introduction.</span>'
+    ],
+    whoami: () => ['yahya'],
+    projects: () => [
+      '<span class="green">~/projects</span>',
+      '  PowerSpace  <span class="muted">Nightware project space</span>',
+      '  Tuxes       <span class="muted">Linux community project</span>',
+      '  Mono Notes  <span class="muted">A minimal notes app concept</span>',
+      '',
+      'More experiments are always in progress.'
+    ],
+    interests: () => [
+      'Linux • open source • Android • UI design',
+      'Gaming • technology • browsers • animals',
+      '<span class="muted">Current side quest: making old hardware useful.</span>'
+    ],
+    neofetch: () => { renderNeofetch(); return []; },
+    date: () => [new Date().toLocaleString()],
+    clear: () => { terminal.innerHTML = ''; return []; },
+    github: () => { window.open('https://github.com/Ya7yaOwnGit','_blank','noopener'); return ['Opening <a href="https://github.com/Ya7yaOwnGit" target="_blank" rel="noopener">github.com/Ya7yaOwnGit</a> ...']; },
+    game: () => { startGame(); return ['<span class="green">Tic-tac-toe</span> | You are X. The computer is O.', 'Choose a square. Get three in a row to win.']; }
+  };
+
+  function print(html='') {
+    const row = document.createElement('div');
+    row.className = 'line';
+    row.innerHTML = html;
+    terminal.appendChild(row);
+    requestAnimationFrame(() => window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'auto'}));
+  }
+
+  function renderNeofetch() {
+    const wrap = document.createElement('div');
+    wrap.className = 'fetch';
+    const art = document.createElement('pre');
+    art.className = 'fetch-art';
+    art.innerHTML = `                                          
+            <span style="color:rgb(199,204,199)">:</span><span style="color:rgb(159,173,150)">r</span><span style="color:rgb(132,156,118)">X</span><span style="color:rgb(119,148,103)">A</span><span style="color:rgb(113,146,95)">A</span><span style="color:rgb(116,148,98)">A</span><span style="color:rgb(124,152,109)">A</span><span style="color:rgb(136,160,123)">X</span><span style="color:rgb(158,174,148)">r</span><span style="color:rgb(195,200,193)">;</span>  <span style="color:rgb(231,232,232)">.</span><span style="color:rgb(201,207,199)">:</span><span style="color:rgb(177,188,171)">i</span><span style="color:rgb(161,176,152)">r</span><span style="color:rgb(153,171,143)">s</span><span style="color:rgb(153,171,144)">s</span><span style="color:rgb(163,177,154)">r</span><span style="color:rgb(187,194,182)">;</span><span style="color:rgb(233,231,233)">.</span>         
+          <span style="color:rgb(175,182,171)">i</span><span style="color:rgb(106,137,90)">2</span><span style="color:rgb(88,135,63)">5</span><span style="color:rgb(92,146,61)">2</span><span style="color:rgb(98,152,68)">A</span><span style="color:rgb(100,153,71)">A</span><span style="color:rgb(101,151,71)">A</span><span style="color:rgb(99,150,71)">A</span><span style="color:rgb(97,147,68)">2</span><span style="color:rgb(94,145,66)">2</span><span style="color:rgb(90,142,62)">2</span><span style="color:rgb(89,134,60)">5</span><span style="color:rgb(115,143,98)">A</span><span style="color:rgb(116,134,109)">2</span><span style="color:rgb(98,135,77)">2</span><span style="color:rgb(91,138,63)">2</span><span style="color:rgb(91,141,62)">2</span><span style="color:rgb(93,145,62)">2</span><span style="color:rgb(94,147,63)">2</span><span style="color:rgb(94,147,63)">2</span><span style="color:rgb(93,145,62)">2</span><span style="color:rgb(90,140,61)">2</span><span style="color:rgb(96,128,75)">5</span><span style="color:rgb(175,181,169)">i</span>        
+        <span style="color:rgb(233,232,234)">.</span><span style="color:rgb(121,140,113)">A</span><span style="color:rgb(85,132,60)">5</span><span style="color:rgb(100,153,74)">A</span><span style="color:rgb(107,155,77)">A</span><span style="color:rgb(97,141,73)">2</span><span style="color:rgb(90,129,67)">5</span><span style="color:rgb(87,125,66)">5</span><span style="color:rgb(87,125,65)">5</span><span style="color:rgb(88,126,65)">5</span><span style="color:rgb(90,129,67)">5</span><span style="color:rgb(90,129,67)">5</span><span style="color:rgb(90,129,68)">5</span><span style="color:rgb(92,132,69)">5</span><span style="color:rgb(89,134,64)">5</span><span style="color:rgb(73,110,55)">h</span><span style="color:rgb(76,112,58)">3</span><span style="color:rgb(107,155,80)">A</span><span style="color:rgb(99,141,74)">2</span><span style="color:rgb(98,140,74)">2</span><span style="color:rgb(97,140,73)">2</span><span style="color:rgb(96,140,74)">2</span><span style="color:rgb(98,141,75)">2</span><span style="color:rgb(100,143,75)">2</span><span style="color:rgb(99,149,71)">2</span><span style="color:rgb(74,109,51)">h</span><span style="color:rgb(178,181,179)">i</span>       
+       <span style="color:rgb(229,229,230)">.</span><span style="color:rgb(99,124,86)">5</span><span style="color:rgb(93,144,64)">2</span><span style="color:rgb(108,158,81)">A</span><span style="color:rgb(106,154,76)">A</span><span style="color:rgb(90,131,67)">5</span><span style="color:rgb(86,124,65)">5</span><span style="color:rgb(97,142,72)">2</span><span style="color:rgb(103,151,75)">A</span><span style="color:rgb(106,156,78)">A</span><span style="color:rgb(106,158,79)">A</span><span style="color:rgb(104,153,79)">A</span><span style="color:rgb(101,148,76)">2</span><span style="color:rgb(98,144,74)">2</span><span style="color:rgb(96,139,72)">2</span><span style="color:rgb(89,131,67)">5</span><span style="color:rgb(93,129,70)">5</span><span style="color:rgb(66,89,53)">M</span><span style="color:rgb(72,101,59)">h</span><span style="color:rgb(95,136,73)">2</span><span style="color:rgb(96,141,72)">2</span><span style="color:rgb(95,138,72)">2</span><span style="color:rgb(95,137,71)">2</span><span style="color:rgb(94,136,73)">2</span><span style="color:rgb(90,132,67)">5</span><span style="color:rgb(91,131,66)">5</span><span style="color:rgb(90,130,65)">5</span><span style="color:rgb(91,122,71)">5</span><span style="color:rgb(138,159,126)">X</span><span style="color:rgb(172,182,164)">i</span><span style="color:rgb(213,216,212)">,</span>    
+      <span style="color:rgb(222,222,223)">.</span><span style="color:rgb(109,128,99)">5</span><span style="color:rgb(95,144,63)">2</span><span style="color:rgb(109,157,82)">A</span><span style="color:rgb(103,151,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(106,155,76)">A</span><span style="color:rgb(110,158,79)">A</span><span style="color:rgb(106,155,77)">A</span><span style="color:rgb(101,148,74)">2</span><span style="color:rgb(94,135,72)">5</span><span style="color:rgb(78,116,56)">3</span><span style="color:rgb(76,111,57)">h</span><span style="color:rgb(76,110,57)">h</span><span style="color:rgb(71,104,52)">h</span><span style="color:rgb(67,99,48)">M</span><span style="color:rgb(80,112,62)">3</span><span style="color:rgb(73,104,53)">h</span><span style="color:rgb(67,100,48)">h</span><span style="color:rgb(57,88,41)">M</span><span style="color:rgb(63,99,45)">M</span><span style="color:rgb(85,126,62)">5</span><span style="color:rgb(89,127,66)">5</span><span style="color:rgb(78,116,58)">3</span><span style="color:rgb(68,102,48)">h</span><span style="color:rgb(76,108,57)">h</span><span style="color:rgb(77,106,61)">h</span><span style="color:rgb(67,96,52)">M</span><span style="color:rgb(62,96,45)">M</span><span style="color:rgb(68,102,49)">h</span><span style="color:rgb(57,91,38)">M</span><span style="color:rgb(50,80,34)">H</span><span style="color:rgb(108,126,99)">5</span><span style="color:rgb(190,196,186)">;</span>  
+    <span style="color:rgb(179,184,175)">i</span><span style="color:rgb(114,148,99)">A</span><span style="color:rgb(74,101,58)">h</span><span style="color:rgb(84,123,62)">3</span><span style="color:rgb(109,160,80)">A</span><span style="color:rgb(103,150,76)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(103,153,76)">A</span><span style="color:rgb(93,134,69)">5</span><span style="color:rgb(79,111,59)">3</span><span style="color:rgb(79,111,59)">3</span><span style="color:rgb(70,102,50)">h</span><span style="color:rgb(60,89,44)">M</span><span style="color:rgb(94,116,83)">3</span><span style="color:rgb(88,102,81)">h</span><span style="color:rgb(58,66,52)">G</span><span style="color:rgb(59,67,56)">G</span><span style="color:rgb(54,61,52)">G</span><span style="color:rgb(70,72,67)">H</span><span style="color:rgb(164,169,161)">r</span><span style="color:rgb(177,185,173)">i</span><span style="color:rgb(154,166,147)">s</span><span style="color:rgb(121,136,112)">2</span><span style="color:rgb(88,107,75)">3</span><span style="color:rgb(66,97,46)">M</span><span style="color:rgb(86,114,70)">3</span><span style="color:rgb(140,153,132)">X</span><span style="color:rgb(119,123,114)">5</span><span style="color:rgb(90,92,89)">h</span><span style="color:rgb(64,64,63)">G</span><span style="color:rgb(56,58,55)">G</span><span style="color:rgb(64,66,62)">G</span><span style="color:rgb(143,150,139)">X</span><span style="color:rgb(143,156,134)">X</span><span style="color:rgb(106,126,94)">5</span><span style="color:rgb(65,84,53)">M</span><span style="color:rgb(151,157,149)">X</span> 
+   <span style="color:rgb(143,154,137)">X</span><span style="color:rgb(82,126,57)">5</span><span style="color:rgb(102,156,72)">A</span><span style="color:rgb(90,133,66)">5</span><span style="color:rgb(100,146,77)">2</span><span style="color:rgb(104,154,75)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(105,153,78)">A</span><span style="color:rgb(100,147,75)">2</span><span style="color:rgb(71,102,55)">h</span><span style="color:rgb(82,113,63)">3</span><span style="color:rgb(75,113,57)">3</span><span style="color:rgb(110,129,100)">2</span><span style="color:rgb(207,209,205)">:</span> <span style="color:rgb(48,45,51)">S</span><span style="color:rgb(24,21,25)">B</span><span style="color:rgb(67,62,65)">G</span><span style="color:rgb(79,75,78)">H</span><span style="color:rgb(1,0,1)">&amp;</span><span style="color:rgb(118,116,119)">5</span>   <span style="color:rgb(223,222,222)">.</span><span style="color:rgb(154,158,153)">s</span>  <span style="color:rgb(33,30,34)">9</span><span style="color:rgb(20,17,19)">B</span><span style="color:rgb(55,51,53)">S</span><span style="color:rgb(72,69,71)">H</span><span style="color:rgb(0,0,0)">@</span><span style="color:rgb(148,144,150)">X</span>   <span style="color:rgb(136,138,135)">A</span><span style="color:rgb(231,231,232)">.</span>
+  <span style="color:rgb(138,151,134)">X</span><span style="color:rgb(85,129,57)">5</span><span style="color:rgb(108,160,82)">A</span><span style="color:rgb(105,151,77)">A</span><span style="color:rgb(106,155,78)">A</span><span style="color:rgb(105,153,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,153,75)">A</span><span style="color:rgb(103,154,77)">A</span><span style="color:rgb(103,152,77)">A</span><span style="color:rgb(96,139,70)">2</span><span style="color:rgb(90,118,75)">3</span><span style="color:rgb(129,148,118)">A</span><span style="color:rgb(170,180,163)">r</span><span style="color:rgb(88,91,88)">h</span><span style="color:rgb(14,15,13)">B</span><span style="color:rgb(5,2,2)">&amp;</span><span style="color:rgb(2,0,0)">&amp;</span><span style="color:rgb(60,61,58)">G</span><span style="color:rgb(179,182,178)">i</span><span style="color:rgb(207,213,202)">,</span><span style="color:rgb(183,193,178)">;</span><span style="color:rgb(154,170,147)">s</span><span style="color:rgb(94,110,87)">3</span><span style="color:rgb(153,163,148)">s</span><span style="color:rgb(199,208,195)">:</span><span style="color:rgb(202,208,198)">:</span><span style="color:rgb(137,139,134)">A</span><span style="color:rgb(41,44,38)">#</span><span style="color:rgb(12,13,9)">B</span><span style="color:rgb(12,16,8)">B</span><span style="color:rgb(78,84,73)">M</span><span style="color:rgb(166,177,160)">r</span><span style="color:rgb(152,169,142)">s</span><span style="color:rgb(126,144,119)">A</span><span style="color:rgb(124,134,120)">2</span><span style="color:rgb(218,217,218)">,</span> 
+ <span style="color:rgb(185,188,183)">i</span><span style="color:rgb(77,117,54)">3</span><span style="color:rgb(111,161,83)">X</span><span style="color:rgb(103,150,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,151,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,153,77)">A</span><span style="color:rgb(105,152,76)">A</span><span style="color:rgb(95,141,70)">2</span><span style="color:rgb(81,125,57)">3</span><span style="color:rgb(75,114,52)">3</span><span style="color:rgb(89,125,69)">5</span><span style="color:rgb(81,113,62)">3</span><span style="color:rgb(73,104,55)">h</span><span style="color:rgb(81,112,64)">3</span><span style="color:rgb(95,127,78)">5</span><span style="color:rgb(83,114,65)">3</span><span style="color:rgb(64,94,47)">M</span><span style="color:rgb(65,98,47)">M</span><span style="color:rgb(77,117,54)">3</span><span style="color:rgb(87,131,61)">5</span><span style="color:rgb(90,136,61)">5</span><span style="color:rgb(83,126,58)">5</span><span style="color:rgb(91,136,66)">5</span><span style="color:rgb(108,154,81)">A</span><span style="color:rgb(106,152,82)">A</span><span style="color:rgb(96,141,73)">2</span><span style="color:rgb(100,146,78)">2</span><span style="color:rgb(103,148,79)">A</span><span style="color:rgb(94,136,72)">2</span><span style="color:rgb(106,130,91)">2</span><span style="color:rgb(195,200,193)">;</span>   
+ <span style="color:rgb(111,128,97)">2</span><span style="color:rgb(98,149,68)">2</span><span style="color:rgb(105,153,79)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(103,152,76)">A</span><span style="color:rgb(106,154,77)">A</span><span style="color:rgb(108,156,80)">A</span><span style="color:rgb(108,158,80)">A</span><span style="color:rgb(105,153,77)">A</span><span style="color:rgb(102,151,73)">A</span><span style="color:rgb(92,134,68)">5</span><span style="color:rgb(86,125,66)">5</span><span style="color:rgb(80,118,61)">3</span><span style="color:rgb(86,125,63)">5</span><span style="color:rgb(94,135,71)">5</span><span style="color:rgb(104,148,76)">A</span><span style="color:rgb(109,158,80)">A</span><span style="color:rgb(107,157,80)">A</span><span style="color:rgb(105,151,78)">A</span><span style="color:rgb(91,134,69)">5</span><span style="color:rgb(83,118,63)">3</span><span style="color:rgb(69,100,53)">h</span><span style="color:rgb(87,124,66)">5</span><span style="color:rgb(88,129,67)">5</span><span style="color:rgb(88,127,66)">5</span><span style="color:rgb(79,110,63)">3</span><span style="color:rgb(150,157,146)">X</span>     
+<span style="color:rgb(214,214,216)">,</span><span style="color:rgb(88,121,69)">3</span><span style="color:rgb(106,159,77)">A</span><span style="color:rgb(104,151,78)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,151,77)">A</span><span style="color:rgb(106,153,77)">A</span><span style="color:rgb(106,155,78)">A</span><span style="color:rgb(104,155,78)">A</span><span style="color:rgb(104,155,78)">A</span><span style="color:rgb(104,154,77)">A</span><span style="color:rgb(105,154,78)">A</span><span style="color:rgb(103,151,77)">A</span><span style="color:rgb(96,141,72)">2</span><span style="color:rgb(101,146,74)">2</span><span style="color:rgb(105,152,76)">A</span><span style="color:rgb(107,155,79)">A</span><span style="color:rgb(107,155,78)">A</span><span style="color:rgb(105,152,77)">A</span><span style="color:rgb(103,150,77)">A</span><span style="color:rgb(103,150,76)">A</span><span style="color:rgb(105,151,76)">A</span><span style="color:rgb(106,155,76)">A</span><span style="color:rgb(104,152,75)">A</span><span style="color:rgb(95,138,72)">2</span><span style="color:rgb(102,147,74)">2</span><span style="color:rgb(105,151,74)">A</span><span style="color:rgb(105,153,76)">A</span><span style="color:rgb(107,155,79)">A</span><span style="color:rgb(96,140,69)">2</span><span style="color:rgb(119,140,106)">A</span><span style="color:rgb(233,235,234)">.</span>   
+<span style="color:rgb(188,189,187)">;</span><span style="color:rgb(85,126,62)">5</span><span style="color:rgb(106,158,80)">A</span><span style="color:rgb(104,151,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(103,153,76)">A</span><span style="color:rgb(105,158,77)">A</span><span style="color:rgb(96,149,74)">2</span><span style="color:rgb(93,139,71)">2</span><span style="color:rgb(98,136,69)">2</span><span style="color:rgb(98,137,69)">2</span><span style="color:rgb(97,139,71)">2</span><span style="color:rgb(96,143,73)">2</span><span style="color:rgb(96,147,74)">2</span><span style="color:rgb(98,151,76)">A</span><span style="color:rgb(97,153,76)">A</span><span style="color:rgb(96,154,76)">A</span><span style="color:rgb(99,155,77)">A</span><span style="color:rgb(101,156,78)">A</span><span style="color:rgb(102,157,78)">A</span><span style="color:rgb(104,157,78)">A</span><span style="color:rgb(104,156,79)">A</span><span style="color:rgb(105,156,78)">A</span><span style="color:rgb(104,155,78)">A</span><span style="color:rgb(104,155,79)">A</span><span style="color:rgb(107,159,80)">A</span><span style="color:rgb(105,157,78)">A</span><span style="color:rgb(103,156,78)">A</span><span style="color:rgb(101,157,76)">A</span><span style="color:rgb(99,155,76)">A</span><span style="color:rgb(104,162,79)">A</span><span style="color:rgb(71,122,51)">3</span><span style="color:rgb(145,147,139)">X</span>   
+<span style="color:rgb(180,182,179)">i</span><span style="color:rgb(85,126,62)">5</span><span style="color:rgb(107,159,78)">A</span><span style="color:rgb(104,151,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(105,153,78)">A</span><span style="color:rgb(104,153,76)">A</span><span style="color:rgb(92,120,63)">3</span><span style="color:rgb(125,96,59)">h</span><span style="color:rgb(146,94,60)">3</span><span style="color:rgb(141,85,58)">h</span><span style="color:rgb(139,85,58)">h</span><span style="color:rgb(138,86,57)">h</span><span style="color:rgb(135,90,57)">h</span><span style="color:rgb(131,95,59)">3</span><span style="color:rgb(128,98,61)">3</span><span style="color:rgb(124,101,62)">3</span><span style="color:rgb(116,106,62)">3</span><span style="color:rgb(112,111,64)">3</span><span style="color:rgb(108,117,65)">5</span><span style="color:rgb(103,121,66)">5</span><span style="color:rgb(102,126,69)">5</span><span style="color:rgb(100,131,68)">5</span><span style="color:rgb(99,135,69)">2</span><span style="color:rgb(99,135,70)">2</span><span style="color:rgb(99,135,70)">2</span><span style="color:rgb(99,134,70)">5</span><span style="color:rgb(100,129,69)">5</span><span style="color:rgb(102,125,67)">5</span><span style="color:rgb(107,119,66)">5</span><span style="color:rgb(114,111,64)">3</span><span style="color:rgb(123,105,63)">3</span><span style="color:rgb(136,98,62)">3</span><span style="color:rgb(118,72,52)">M</span><span style="color:rgb(203,200,198)">:</span>  
+<span style="color:rgb(218,218,220)">,</span><span style="color:rgb(83,112,68)">3</span><span style="color:rgb(99,154,72)">A</span><span style="color:rgb(104,153,79)">A</span><span style="color:rgb(103,150,76)">A</span><span style="color:rgb(103,151,76)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(104,152,77)">A</span><span style="color:rgb(105,152,78)">A</span><span style="color:rgb(101,148,75)">2</span><span style="color:rgb(93,140,72)">2</span><span style="color:rgb(109,77,50)">M</span><span style="color:rgb(172,97,67)">3</span><span style="color:rgb(156,92,61)">3</span><span style="color:rgb(141,85,58)">h</span><span style="color:rgb(145,86,58)">h</span><span style="color:rgb(145,84,56)">h</span><span style="color:rgb(145,81,57)">h</span><span style="color:rgb(148,80,55)">h</span><span style="color:rgb(150,80,55)">h</span><span style="color:rgb(153,81,57)">h</span><span style="color:rgb(157,81,56)">h</span><span style="color:rgb(155,82,58)">h</span><span style="color:rgb(152,81,57)">h</span><span style="color:rgb(151,82,57)">h</span><span style="color:rgb(146,82,56)">h</span><span style="color:rgb(142,80,56)">h</span><span style="color:rgb(138,80,56)">h</span><span style="color:rgb(136,81,55)">h</span><span style="color:rgb(137,82,55)">h</span><span style="color:rgb(139,82,56)">h</span><span style="color:rgb(143,83,57)">h</span><span style="color:rgb(149,86,59)">h</span><span style="color:rgb(150,82,54)">h</span><span style="color:rgb(155,84,55)">h</span><span style="color:rgb(153,78,50)">h</span><span style="color:rgb(122,80,62)">M</span><span style="color:rgb(218,217,215)">,</span>   
+ <span style="color:rgb(202,204,188)">:</span><span style="color:rgb(102,134,70)">2</span><span style="color:rgb(104,153,70)">A</span><span style="color:rgb(107,158,81)">A</span><span style="color:rgb(107,155,83)">A</span><span style="color:rgb(105,153,80)">A</span><span style="color:rgb(104,152,78)">A</span><span style="color:rgb(103,151,76)">A</span><span style="color:rgb(105,155,77)">A</span><span style="color:rgb(91,131,68)">5</span><span style="color:rgb(79,115,61)">3</span><span style="color:rgb(88,123,64)">5</span><span style="color:rgb(88,121,62)">3</span><span style="color:rgb(96,130,68)">5</span><span style="color:rgb(99,133,69)">5</span><span style="color:rgb(99,132,68)">5</span><span style="color:rgb(99,130,68)">5</span><span style="color:rgb(102,125,67)">5</span><span style="color:rgb(103,118,64)">5</span><span style="color:rgb(107,111,62)">3</span><span style="color:rgb(111,104,60)">3</span><span style="color:rgb(117,99,58)">3</span><span style="color:rgb(118,96,59)">h</span><span style="color:rgb(123,94,59)">h</span><span style="color:rgb(129,92,59)">h</span><span style="color:rgb(135,90,58)">h</span><span style="color:rgb(139,89,57)">h</span><span style="color:rgb(143,87,57)">h</span><span style="color:rgb(146,89,60)">h</span><span style="color:rgb(148,92,62)">3</span><span style="color:rgb(148,94,59)">3</span><span style="color:rgb(140,91,54)">h</span><span style="color:rgb(128,77,45)">M</span><span style="color:rgb(142,90,63)">h</span><span style="color:rgb(149,99,72)">3</span><span style="color:rgb(144,101,81)">3</span><span style="color:rgb(175,165,161)">r</span>    
+<span style="color:rgb(179,185,208)">i</span><span style="color:rgb(151,163,217)">s</span><span style="color:rgb(95,107,170)">3</span><span style="color:rgb(51,74,73)">H</span><span style="color:rgb(80,116,51)">3</span><span style="color:rgb(94,134,54)">5</span><span style="color:rgb(102,147,63)">2</span><span style="color:rgb(105,152,71)">A</span><span style="color:rgb(105,154,77)">A</span><span style="color:rgb(103,155,78)">A</span><span style="color:rgb(107,158,81)">A</span><span style="color:rgb(101,149,77)">A</span><span style="color:rgb(93,138,71)">2</span><span style="color:rgb(97,144,74)">2</span><span style="color:rgb(106,159,82)">A</span><span style="color:rgb(105,157,81)">A</span><span style="color:rgb(105,158,81)">A</span><span style="color:rgb(105,158,80)">A</span><span style="color:rgb(105,158,80)">A</span><span style="color:rgb(103,158,79)">A</span><span style="color:rgb(102,159,79)">A</span><span style="color:rgb(101,157,79)">A</span><span style="color:rgb(100,156,78)">A</span><span style="color:rgb(100,154,77)">A</span><span style="color:rgb(99,152,77)">A</span><span style="color:rgb(97,148,76)">2</span><span style="color:rgb(97,145,75)">2</span><span style="color:rgb(99,144,76)">2</span><span style="color:rgb(93,138,70)">2</span><span style="color:rgb(87,131,60)">5</span><span style="color:rgb(84,124,55)">3</span><span style="color:rgb(85,120,59)">3</span><span style="color:rgb(98,123,81)">5</span><span style="color:rgb(154,159,149)">s</span><span style="color:rgb(227,227,227)">.</span><span style="color:rgb(237,238,238)">.</span>      
+<span style="color:rgb(24,61,233)">G</span><span style="color:rgb(18,60,242)">G</span><span style="color:rgb(27,69,255)">H</span><span style="color:rgb(33,71,243)">H</span><span style="color:rgb(35,66,195)">H</span><span style="color:rgb(43,72,142)">H</span><span style="color:rgb(56,83,101)">M</span><span style="color:rgb(69,99,68)">h</span><span style="color:rgb(78,111,58)">3</span><span style="color:rgb(86,121,54)">3</span><span style="color:rgb(88,128,53)">5</span><span style="color:rgb(94,135,56)">5</span><span style="color:rgb(98,140,59)">2</span><span style="color:rgb(98,141,61)">2</span><span style="color:rgb(98,141,63)">2</span><span style="color:rgb(100,143,66)">2</span><span style="color:rgb(100,143,68)">2</span><span style="color:rgb(100,143,69)">2</span><span style="color:rgb(99,143,69)">2</span><span style="color:rgb(100,143,70)">2</span><span style="color:rgb(101,144,71)">2</span><span style="color:rgb(101,144,71)">2</span><span style="color:rgb(101,144,71)">2</span><span style="color:rgb(101,145,71)">2</span><span style="color:rgb(101,145,70)">2</span><span style="color:rgb(103,146,68)">2</span><span style="color:rgb(104,148,66)">2</span><span style="color:rgb(97,139,58)">2</span><span style="color:rgb(114,149,79)">A</span><span style="color:rgb(142,169,120)">s</span><span style="color:rgb(169,185,163)">i</span><span style="color:rgb(202,208,202)">:</span>          
+<span style="color:rgb(39,78,255)">M</span><span style="color:rgb(40,78,255)">M</span><span style="color:rgb(38,77,252)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(36,77,255)">M</span><span style="color:rgb(35,74,255)">M</span><span style="color:rgb(33,72,255)">H</span><span style="color:rgb(33,70,234)">H</span><span style="color:rgb(38,70,207)">H</span><span style="color:rgb(43,74,184)">H</span><span style="color:rgb(48,79,157)">M</span><span style="color:rgb(53,85,135)">M</span><span style="color:rgb(57,89,119)">M</span><span style="color:rgb(62,94,104)">M</span><span style="color:rgb(66,97,93)">h</span><span style="color:rgb(68,101,88)">h</span><span style="color:rgb(69,103,81)">h</span><span style="color:rgb(70,104,79)">h</span><span style="color:rgb(73,107,76)">h</span><span style="color:rgb(73,108,73)">h</span><span style="color:rgb(73,108,72)">h</span><span style="color:rgb(74,109,72)">h</span><span style="color:rgb(74,108,72)">h</span><span style="color:rgb(73,108,74)">h</span><span style="color:rgb(70,104,79)">h</span><span style="color:rgb(66,96,87)">h</span><span style="color:rgb(61,92,98)">M</span><span style="color:rgb(41,67,120)">G</span><span style="color:rgb(93,105,182)">3</span><span style="color:rgb(170,172,212)">r</span><span style="color:rgb(237,234,233)">.</span>           
+<span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,251)">M</span><span style="color:rgb(36,75,250)">M</span><span style="color:rgb(37,76,252)">M</span><span style="color:rgb(37,76,255)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(35,75,255)">M</span><span style="color:rgb(34,73,255)">M</span><span style="color:rgb(32,72,255)">H</span><span style="color:rgb(32,71,255)">H</span><span style="color:rgb(33,71,255)">H</span><span style="color:rgb(33,71,253)">H</span><span style="color:rgb(33,71,249)">H</span><span style="color:rgb(34,71,244)">H</span><span style="color:rgb(35,71,241)">H</span><span style="color:rgb(35,71,238)">H</span><span style="color:rgb(34,72,235)">H</span><span style="color:rgb(34,71,234)">H</span><span style="color:rgb(34,71,234)">H</span><span style="color:rgb(34,71,235)">H</span><span style="color:rgb(34,72,236)">H</span><span style="color:rgb(34,71,241)">H</span><span style="color:rgb(34,71,247)">H</span><span style="color:rgb(33,71,255)">H</span><span style="color:rgb(35,75,255)">M</span><span style="color:rgb(26,70,255)">H</span><span style="color:rgb(22,60,236)">G</span><span style="color:rgb(39,64,203)">H</span><span style="color:rgb(133,142,187)">A</span>          
+<span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,251)">M</span><span style="color:rgb(36,75,250)">M</span><span style="color:rgb(37,76,250)">M</span><span style="color:rgb(37,76,250)">M</span><span style="color:rgb(37,76,251)">M</span><span style="color:rgb(37,76,253)">M</span><span style="color:rgb(37,76,253)">M</span><span style="color:rgb(37,76,254)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(36,76,255)">M</span><span style="color:rgb(37,76,253)">M</span><span style="color:rgb(36,75,250)">M</span><span style="color:rgb(38,77,251)">M</span><span style="color:rgb(39,79,255)">M</span><span style="color:rgb(37,78,255)">M</span><span style="color:rgb(16,47,203)">S</span><span style="color:rgb(185,187,193)">i</span>         
+<span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,252)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,253)">M</span><span style="color:rgb(36,75,251)">M</span><span style="color:rgb(38,79,253)">M</span><span style="color:rgb(30,61,204)">G</span><span style="color:rgb(192,192,198)">;</span>         `;
+    const info = document.createElement('div');
+    info.className = 'fetch-info';
+    info.innerHTML = `
+      <div class="line mauve">yahya@tuxes</div>
+      <div class="line muted">----------------</div>
+      <div class="line"><span class="blue">OS</span>: Human-powered Linux enjoyer</div>
+      <div class="line"><span class="blue">Host</span>: Curiosity</div>
+      <div class="line"><span class="blue">Shell</span>: bash-ish</div>
+      <div class="line"><span class="blue">Editor</span>: whatever works</div>
+      <div class="line"><span class="blue">Mood</span>: compiling ideas</div>`;
+    wrap.append(art, info);
+    terminal.appendChild(wrap);
+    requestAnimationFrame(() => window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'auto'}));
+  }
+
+  function startGame() {
+    game = {cells:Array(9).fill(''),over:false};
+    const wrap = document.createElement('div');
+    wrap.className = 'game';
+    wrap.id = 'game';
+    const status = document.createElement('div');
+    status.className = 'line muted';
+    status.id = 'game-status';
+    status.textContent = 'Your move (X).';
+    const board = document.createElement('div');
+    board.className = 'board';
+    board.id = 'game-board';
+    for(let i=0;i<9;i++){
+      const b=document.createElement('button');
+      b.className='cell';b.type='button';b.textContent='·';b.setAttribute('aria-label','Square '+(i+1));
+      b.addEventListener('click',()=>move(i));
+      board.appendChild(b);
+    }
+    const reset=document.createElement('button');
+    reset.type='button';reset.textContent='restart';reset.addEventListener('click',()=>{game=null;wrap.remove();startGame();});
+    wrap.append(status,board,reset);
+    terminal.appendChild(wrap);
+    window.scrollTo(0,document.body.scrollHeight);
+  }
+  function winner(cells,mark){
+    return [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+      .some(line=>line.every(i=>cells[i]===mark));
+  }
+  function finish(message){
+    game.over=true;
+    document.querySelector('#game-status').textContent=message;
+    document.querySelectorAll('#game-board button').forEach(b=>b.disabled=true);
+  }
+  function move(i){
+    if(!game||game.over||game.cells[i])return;
+    game.cells[i]='X';renderBoard();
+    if(winner(game.cells,'X'))return finish('You win. Nice.');
+    if(game.cells.every(Boolean))return finish('Draw. Try again?');
+    const empty=game.cells.map((v,n)=>v?null:n).filter(v=>v!==null);
+    const pick=empty[Math.floor(Math.random()*empty.length)];
+    game.cells[pick]='O';renderBoard();
+    if(winner(game.cells,'O'))return finish('Computer wins. Run game to try again.');
+    if(game.cells.every(Boolean))return finish('Draw. Try again?');
+    document.querySelector('#game-status').textContent='Your move (X).';
+  }
+  function renderBoard(){
+    document.querySelectorAll('#game-board button').forEach((b,i)=>{
+      b.textContent=game.cells[i]||'·';
+      b.style.color=game.cells[i]==='X'?'var(--green)':game.cells[i]==='O'?'var(--mauve)':'var(--text)';
+    });
+  }
+  function run(raw){
+    const trimmed=raw.trim();
+    if(!trimmed)return;
+    print('<span class="green">($ user:)</span> '+escapeHtml(trimmed));
+    const [name,...rest]=trimmed.split(/\s+/);
+    const arg=rest.join(' ');
+    if(name==='sudo'&&arg==='exit'){
+      document.body.innerHTML='<main style="padding-top:12vh"><div class="line red">FATAL: permission denied.</div><div class="line">The terminal session could not be closed.</div><div class="line muted">Reason: this user is not authorized to leave.</div><div class="line" style="margin-top:18px"><a href="" onclick="location.reload();return false">[ reboot session ]</a></div></main>';
+      return;
+    }
+    if(name==='echo'){print(escapeHtml(arg));return;}
+    if(name==='sudo'){print('<span class="red">sudo: command not found or insufficient privileges</span>');return;}
+    if(commands[name]){
+      const result=commands[name]();
+      if(Array.isArray(result))result.forEach(print);
+      return;
+    }
+    print('<span class="red">bash: '+escapeHtml(name)+': command not found</span>');
+    print('<span class="muted">Type <span class="green">help</span> to see available commands.</span>');
+  }
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    const value=input.value;
+    if(value.trim()){history.push(value);historyIndex=history.length;run(value);}
+    input.value='';
+    input.focus();
+    requestAnimationFrame(() => window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'auto'}));
+  });
+  input.addEventListener('keydown',e=>{
+    if(e.key==='ArrowUp'){e.preventDefault();historyIndex=Math.max(0,historyIndex-1);input.value=history[historyIndex]||'';}
+    if(e.key==='ArrowDown'){e.preventDefault();historyIndex=Math.min(history.length,historyIndex+1);input.value=history[historyIndex]||'';}
+    if(e.key==='l'&&e.ctrlKey){e.preventDefault();terminal.innerHTML='';}
+  });
+  document.addEventListener('click',e=>{if(!e.target.closest('button,a'))input.focus();});
+})();
+</script>
+</body>
+</html>
